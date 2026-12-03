@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/* Fonte do slogan "Aqui a conta fecha!" (Fredoka, OFL) — auto-hospedada para funcionar offline. */
+@font-face {
+  font-family: "Fredoka";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-latin.woff2") format("woff2");
+}
+
+@theme {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif;
+
+  --font-brand: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
+
+  --color-brand-50: #fff8eb;
+  --color-brand-100: #ffefcc;
+  --color-brand-200: #ffdd99;
+  --color-brand-300: #ffc659;
+  --color-brand-400: #ffb224;
+  --color-brand-500: #ffa000;
+  --color-brand-600: #d97b00;
+  --color-brand-700: #a85f00;
+  --color-brand-800: #8a4e06;
+  --color-brand-900: #733f08;
+
+  --color-navy-50: #f4f6fb;
+  --color-navy-100: #e6eaf3;
+  --color-navy-200: #c8d1e3;
+  --color-navy-300: #9fb0cd;
+  --color-navy-400: #6f86ac;
+  --color-navy-500: #4d6489;
+  --color-navy-600: #3a4d6d;
+  --color-navy-700: #2c3b55;
+  --color-navy-800: #1d2940;
+  --color-navy-900: #131c2e;
+  --color-navy-950: #0b1220;
+
+  --color-surface: #fbf8f3;
+  --color-ink: #101828;
+  --color-muted: #667085;
+
+  --radius-card: 1.125rem;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -12px rgb(16 24 40 / 0.12);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-navy-900);
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  }
+
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top), 0px);
+  }
+
+  .text-money {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .animate-in-soft {
+    animation: in-soft 220ms ease-out both;
+  }
+}
+
+@keyframes in-soft {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
