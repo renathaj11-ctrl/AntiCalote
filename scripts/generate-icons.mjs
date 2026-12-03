@@ -144,7 +144,23 @@ function trimTransparent(image) {
       ((y + top) * width + left + w) * 4,
     );
   }
-  return { width: w, height: h, pixels: out };
+
+  // Maior distância entre o centro da caixa e um pixel visível. Serve para
+  // encaixar a arte inteira dentro do círculo seguro do ícone maskable,
+  // aproveitando o tamanho máximo sem cortar as pontas do adesivo.
+  const cx = w / 2;
+  const cy = h / 2;
+  let maxRadius = 0;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if (out[(y * w + x) * 4 + 3] > 8) {
+        const distance = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (distance > maxRadius) maxRadius = distance;
+      }
+    }
+  }
+
+  return { width: w, height: h, pixels: out, maxRadius };
 }
 
 /** Redimensiona com média de área (bom para reduzir) ou bilinear (ampliar). */
@@ -248,10 +264,47 @@ function encodePng(width, height, pixels) {
   ]);
 }
 
-function buildIcon(logo, size, paddingRatio = 0.12) {
-  const padding = size * paddingRatio;
-  const available = size - padding * 2;
-  const scale = Math.min(available / logo.width, available / logo.height);
+/**
+ * Aplica cantos arredondados com antialiasing (SDF de retângulo arredondado).
+ * `radius` é o raio em pixels do ícone.
+ */
+function applyRoundedMask(pixels, size, radius) {
+  const half = size / 2;
+  const inner = half - radius;
+
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const qx = Math.abs(x + 0.5 - half) - inner;
+      const qy = Math.abs(y + 0.5 - half) - inner;
+      const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+      const inside = Math.min(Math.max(qx, qy), 0);
+      const distance = outside + inside - radius;
+      const coverage = Math.min(1, Math.max(0, 0.5 - distance));
+      const index = (y * size + x) * 4 + 3;
+      pixels[index] = Math.round(pixels[index] * coverage);
+    }
+  }
+}
+
+function buildIcon(logo, size, options = {}) {
+  const {
+    paddingRatio = 0.07,
+    radiusRatio = 0,
+    // "box" encaixa a arte na área com padding; "circle" usa o círculo seguro
+    // do ícone maskable (80% do ícone) e ignora o padding.
+    fit = "box",
+    circleRatio = 0.79,
+  } = options;
+
+  let scale;
+  if (fit === "circle") {
+    scale = (size * circleRatio) / 2 / logo.maxRadius;
+  } else {
+    const padding = size * paddingRatio;
+    const available = size - padding * 2;
+    scale = Math.min(available / logo.width, available / logo.height);
+  }
+
   const drawW = Math.max(1, Math.round(logo.width * scale));
   const drawH = Math.max(1, Math.round(logo.height * scale));
   const scaled = resample(logo, drawW, drawH);
@@ -293,23 +346,31 @@ function buildIcon(logo, size, paddingRatio = 0.12) {
     }
   }
 
+  if (radiusRatio > 0) {
+    applyRoundedMask(pixels, size, size * radiusRatio);
+  }
+
   return encodePng(size, size, pixels);
 }
 
 const logo = trimTransparent(decodePng(await readFile(SOURCE)));
 
 const targets = [
-  ["public/icons/icon-192.png", 192, 0.12],
-  ["public/icons/icon-512.png", 512, 0.12],
-  // Ícone maskable: precisa de mais respiro para o recorte circular do Android.
-  ["public/icons/icon-512-maskable.png", 512, 0.25],
-  ["public/icons/apple-touch-icon.png", 180, 0.12],
-  ["public/favicon-32.png", 32, 0.12],
+  // Ícones "any": cantos arredondados e logo grande, usados na instalação
+  // pelo Windows/desktop e como fallback.
+  { file: "public/icons/icon-192.png", size: 192, paddingRatio: 0.07, radiusRatio: 0.225 },
+  { file: "public/icons/icon-512.png", size: 512, paddingRatio: 0.07, radiusRatio: 0.225 },
+  // Maskable: fundo quadrado e arte inteira dentro do círculo seguro (80%),
+  // sem raspar as bordas do adesivo no recorte do Android.
+  { file: "public/icons/icon-512-maskable.png", size: 512, fit: "circle", circleRatio: 0.79 },
+  // iOS aplica a própria máscara arredondada; o arquivo precisa ser opaco.
+  { file: "public/icons/apple-touch-icon.png", size: 180, paddingRatio: 0.08 },
+  { file: "public/favicon-32.png", size: 32, paddingRatio: 0.06, radiusRatio: 0.225 },
 ];
 
 await mkdir("public/icons", { recursive: true });
 
-for (const [file, size, padding] of targets) {
-  await writeFile(file, buildIcon(logo, size, padding));
+for (const { file, size, ...options } of targets) {
+  await writeFile(file, buildIcon(logo, size, options));
   console.log(`gerado ${file} (${size}x${size})`);
 }
