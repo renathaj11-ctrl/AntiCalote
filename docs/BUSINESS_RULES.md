@@ -152,6 +152,8 @@ Sugestões: Pedro → João R$ 350,00; Ana → João R$ 50,00; Ana → Maria R$ 
 - **Organizador x participante:** ao criar uma família gerenciada (`create_managed_family`), o
   organizador não entra como membro. Ele cadastra o representante e os membros, mas só participa do
   rateio/saldos na família em que tiver vínculo ativo (normalmente a própria família).
+  Criar família gerenciada exige ser dono, admin ou representante ativo de alguma família — membro
+  comum não cria família (a primeira família dele nasce no onboarding, via `create_family`).
 - **Representante:** representante da família. Cria e gerencia membros (remover/reativar), mas não
   altera papéis nem cria outros representantes. Vê pagos/devidos e acertos de todos.
 - **Membro:** consulta, registra despesas, anexa comprovantes, consulta saldos, registra acertos e

@@ -571,6 +571,13 @@ export function FamilyPage() {
       ? "Representante"
       : "Membro";
 
+  /**
+   * Só quem já administra ou representa alguma família pode criar outra.
+   * Membro comum usa a tela de início (onboarding) para a própria família e
+   * não gerencia cadastros de terceiros.
+   */
+  const canCreateFamily = options.some((option) => option.canManageMembers);
+
   const submitNewFamily = async (event: FormEvent) => {
     event.preventDefault();
 
@@ -616,10 +623,12 @@ export function FamilyPage() {
           </Badge>
         }
         action={
-          <Button size="sm" variant="outline" onClick={() => setNewFamilyOpen(true)}>
-            <Plus className="size-4" />
-            Nova família
-          </Button>
+          canCreateFamily ? (
+            <Button size="sm" variant="outline" onClick={() => setNewFamilyOpen(true)}>
+              <Plus className="size-4" />
+              Nova família
+            </Button>
+          ) : null
         }
       />
 
