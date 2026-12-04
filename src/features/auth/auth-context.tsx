@@ -138,8 +138,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    const { error: signOutError } = await getSupabase().auth.signOut();
-    if (signOutError) throw new Error(authErrorMessage(signOutError));
+    const supabase = getSupabase();
+    const { error: signOutError } = await supabase.auth.signOut();
+
+    // Sessão já revogada no servidor (ex.: logout em outro dispositivo) devolve
+    // erro, mas o token local precisa sair de qualquer forma para o usuário
+    // conseguir entrar de novo.
+    if (signOutError) {
+      await supabase.auth.signOut({ scope: "local" });
+    }
   }, []);
 
   const refreshProfile = useCallback(async () => {

@@ -4,6 +4,9 @@
  */
 const messages: Record<string, string> = {
   NOT_AUTHENTICATED: "Sua sessão expirou. Entre novamente.",
+  session_not_found: "Sua sessão expirou. Entre novamente.",
+  "invalid jwt": "Sua sessão expirou. Entre novamente.",
+  "jwt expired": "Sua sessão expirou. Entre novamente.",
   FORBIDDEN: "Você não tem permissão para esta ação.",
   FAMILY_NAME_REQUIRED: "Informe o nome da família (entre 2 e 80 caracteres).",
   FORBIDDEN_CONFIRMATION: "Apenas o recebedor ou um administrador pode confirmar.",

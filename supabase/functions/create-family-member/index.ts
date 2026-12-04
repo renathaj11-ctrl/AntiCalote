@@ -97,7 +97,8 @@ Deno.serve(async (request: Request) => {
 
   const authorization = request.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) {
-    return json({ error: "FORBIDDEN" }, 401);
+    console.warn("create-family-member: chamada sem token de sessão");
+    return json({ error: "NOT_AUTHENTICATED" }, 401);
   }
 
   const userClient = createClient(supabaseUrl, anonKey, {
@@ -109,7 +110,10 @@ Deno.serve(async (request: Request) => {
   const callerId = userData.user?.id;
 
   if (userError || !callerId) {
-    return json({ error: "FORBIDDEN" }, 401);
+    console.warn("create-family-member: token sem usuário válido", {
+      reason: userError?.message ?? "sem usuário na sessão",
+    });
+    return json({ error: "NOT_AUTHENTICATED" }, 401);
   }
 
   let payload: {

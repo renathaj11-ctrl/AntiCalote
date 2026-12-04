@@ -209,7 +209,18 @@ export function useCreateFamilyMember(familyId: string | undefined) {
       password: string;
       role: "member" | "representative";
     }): Promise<{ userId: string; memberId: string; created: boolean }> => {
-      const { data, error } = await getSupabase().functions.invoke(env.createMemberFunction, {
+      const supabase = getSupabase();
+
+      // Sessão pode estar morta no servidor (logout em outro dispositivo, sessão
+      // revogada): o token continua legível no navegador, mas o Supabase recusa.
+      // Sem esta checagem o usuário recebe "sem permissão" em vez de "entre novamente".
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        await supabase.auth.signOut().catch(() => undefined);
+        throw new Error("NOT_AUTHENTICATED");
+      }
+
+      const { data, error } = await supabase.functions.invoke(env.createMemberFunction, {
         body: { familyId, ...input },
       });
 
