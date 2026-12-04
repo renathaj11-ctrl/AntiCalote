@@ -45,6 +45,22 @@ export function LoginPage() {
     <AuthLayout
       title="Entrar"
       description="Acesse com o número de celular cadastrado pelo administrador."
+      footer={
+        <div className="flex flex-col gap-0.5">
+          <p className="text-xs text-navy-500">
+            Criado e desenvolvido por{" "}
+            <span className="font-medium text-navy-700">Felipe Schneider</span>
+          </p>
+          <a
+            href="https://fscode.com.br"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-semibold text-brand-700 underline-offset-2 hover:underline"
+          >
+            fscode.com.br
+          </a>
+        </div>
+      }
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         {error ? <Alert tone="error">{error}</Alert> : null}

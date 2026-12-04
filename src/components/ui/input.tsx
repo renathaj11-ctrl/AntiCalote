@@ -2,7 +2,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const controlBase =
-  "flex h-11 w-full rounded-xl border border-navy-200 bg-white px-3.5 text-sm text-navy-900 shadow-[inset_0_1px_1px_rgb(16_24_40_/_0.03)] transition-colors placeholder:text-navy-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-navy-50 disabled:text-navy-500 aria-invalid:border-red-400 aria-invalid:ring-red-500/15";
+  "flex h-11 w-full rounded-xl border border-navy-200 bg-white px-3.5 text-base text-navy-900 shadow-[inset_0_1px_1px_rgb(16_24_40_/_0.03)] transition-colors placeholder:text-navy-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-navy-50 disabled:text-navy-500 aria-invalid:border-red-400 aria-invalid:ring-red-500/15 sm:text-sm";
 
 export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
   return <input type={type} className={cn(controlBase, className)} {...props} />;
