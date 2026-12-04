@@ -1,6 +1,6 @@
 /**
  * Gera os ícones do PWA a partir da arte oficial (public/brand/anticalote-logo.png).
- * A arte é um sticker com "Anti" branco, então fica sobre um fundo navy.
+ * A arte é um sticker com "Anti" branco, então fica sobre fundo branco.
  *
  * Uso: npm run icons
  */
@@ -8,8 +8,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const SOURCE = "public/brand/anticalote-logo.png";
-const NAVY_TOP = [29, 41, 64];
-const NAVY_BOTTOM = [11, 18, 32];
+const BACKGROUND = [255, 255, 255];
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -313,14 +312,11 @@ function buildIcon(logo, size, options = {}) {
 
   const pixels = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y += 1) {
-    const t = y / (size - 1);
     for (let x = 0; x < size; x += 1) {
       const index = (y * size + x) * 4;
-      for (let channel = 0; channel < 3; channel += 1) {
-        pixels[index + channel] = Math.round(
-          NAVY_TOP[channel] + (NAVY_BOTTOM[channel] - NAVY_TOP[channel]) * t,
-        );
-      }
+      pixels[index] = BACKGROUND[0];
+      pixels[index + 1] = BACKGROUND[1];
+      pixels[index + 2] = BACKGROUND[2];
       pixels[index + 3] = 255;
     }
   }
@@ -356,16 +352,15 @@ function buildIcon(logo, size, options = {}) {
 const logo = trimTransparent(decodePng(await readFile(SOURCE)));
 
 const targets = [
-  // Ícones "any": cantos arredondados e logo grande, usados na instalação
-  // pelo Windows/desktop e como fallback.
-  { file: "public/icons/icon-192.png", size: 192, paddingRatio: 0.07, radiusRatio: 0.225 },
-  { file: "public/icons/icon-512.png", size: 512, paddingRatio: 0.07, radiusRatio: 0.225 },
-  // Maskable: fundo quadrado e arte inteira dentro do círculo seguro (80%),
+  // Ícones "any": fundo branco e logo grande, sem moldura escura.
+  { file: "public/icons/icon-192.png", size: 192, paddingRatio: 0.05 },
+  { file: "public/icons/icon-512.png", size: 512, paddingRatio: 0.05 },
+  // Maskable: fundo branco e arte inteira dentro do círculo seguro (80%),
   // sem raspar as bordas do adesivo no recorte do Android.
   { file: "public/icons/icon-512-maskable.png", size: 512, fit: "circle", circleRatio: 0.79 },
   // iOS aplica a própria máscara arredondada; o arquivo precisa ser opaco.
-  { file: "public/icons/apple-touch-icon.png", size: 180, paddingRatio: 0.08 },
-  { file: "public/favicon-32.png", size: 32, paddingRatio: 0.06, radiusRatio: 0.225 },
+  { file: "public/icons/apple-touch-icon.png", size: 180, paddingRatio: 0.05 },
+  { file: "public/favicon-32.png", size: 32, paddingRatio: 0.04, radiusRatio: 0.225 },
 ];
 
 await mkdir("public/icons", { recursive: true });

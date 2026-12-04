@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { cn } from "@/lib/utils";
 
 /**
  * Layout das telas públicas de autenticação.
@@ -72,7 +73,14 @@ export function AuthLayout({
       </aside>
 
       <main className="flex min-h-dvh flex-col px-5 pt-safe pb-10 sm:px-8">
-        <div className="flex items-center justify-between py-5 lg:justify-end">
+        <header
+          className={cn(
+            "flex items-center",
+            backTo
+              ? "justify-between py-5"
+              : "flex-1 justify-center pt-6 lg:flex-none lg:justify-end lg:py-5",
+          )}
+        >
           {backTo ? (
             <Link
               to={backTo}
@@ -82,15 +90,22 @@ export function AuthLayout({
               {backLabel}
             </Link>
           ) : (
-            <Link to="/login" className="lg:hidden">
-              <Brand />
+            <Link to="/login" className="flex justify-center lg:hidden" aria-label="AntiCalote">
+              <Brand className="h-32" />
             </Link>
           )}
           <span className="hidden text-xs text-navy-400 lg:block">AntiCalote</span>
-        </div>
+        </header>
 
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
-          <div className="mb-6">
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-md flex-col py-6",
+            backTo ? "flex-1 justify-center" : "lg:flex-1 lg:justify-center",
+          )}
+        >
+          <h1 className="sr-only lg:hidden">{title}</h1>
+
+          <div className="mb-6 hidden lg:block">
             <h1 className="text-2xl leading-tight font-bold tracking-tight text-navy-900">{title}</h1>
             {description ? (
               <p className="mt-1.5 text-sm leading-relaxed text-navy-500">{description}</p>
@@ -103,6 +118,8 @@ export function AuthLayout({
 
           {footer ? <div className="mt-5 text-center text-sm text-navy-500">{footer}</div> : null}
         </div>
+
+        {!backTo ? <div aria-hidden className="flex-1 lg:hidden" /> : null}
       </main>
     </div>
   );
