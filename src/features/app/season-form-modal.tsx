@@ -166,12 +166,24 @@ export function SeasonFormModal({
   };
 
   const toggleGroupFamily = (key: string, familyId: string) => {
+    const group = groups.find((item) => item.key === key);
+    const adding = group ? !group.familyIds.includes(familyId) : false;
+
+    // Uma família só pode dividir um subgasto se participar da temporada.
+    // Ao marcá-la aqui, ela passa a participar (o checkbox acima também marca).
+    if (adding) {
+      setFamilyIds((current) => {
+        const base = current ?? [];
+        return base.includes(familyId) ? base : [...base, familyId];
+      });
+    }
+
     setGroups((current) =>
-      current.map((group) => {
-        if (group.key !== key) return group;
-        return group.familyIds.includes(familyId)
-          ? { ...group, familyIds: group.familyIds.filter((item) => item !== familyId) }
-          : { ...group, familyIds: [...group.familyIds, familyId] };
+      current.map((item) => {
+        if (item.key !== key) return item;
+        return item.familyIds.includes(familyId)
+          ? { ...item, familyIds: item.familyIds.filter((value) => value !== familyId) }
+          : { ...item, familyIds: [...item.familyIds, familyId] };
       }),
     );
   };
@@ -286,6 +298,22 @@ export function SeasonFormModal({
   const ownFamily = directoryRows.find((row) => row.id === family.family.id);
   const familyNameById = new Map(directoryRows.map((row) => [row.id, row.name]));
   familyNameById.set(family.family.id, family.family.name);
+
+  /**
+   * Famílias oferecidas nos subgastos: todas as cadastradas (não só as que já
+   * participam da temporada). Uma família nova precisa aparecer aqui; ao ser
+   * marcada, ela entra também nas famílias participantes da temporada.
+   */
+  const groupFamilyOptions = (() => {
+    const options = new Map<string, string>();
+    for (const row of directoryRows) options.set(row.id, row.name);
+    for (const id of familyIds ?? []) {
+      if (!options.has(id)) options.set(id, familyNameById.get(id) ?? "Família");
+    }
+    return [...options.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  })();
 
   return (
     <Modal
@@ -443,6 +471,10 @@ export function SeasonFormModal({
             Crie grupos como &quot;Cerveja&quot; para lançamentos divididos só entre algumas famílias.
             Despesas sem subgasto continuam no rateio geral.
           </p>
+          <p className="text-xs text-navy-500">
+            Famílias criadas depois da temporada também aparecem nos subgastos abaixo — ao marcar
+            uma delas, ela passa a participar da temporada.
+          </p>
 
           {isEdit && splitGroups.isError ? (
             <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -451,7 +483,6 @@ export function SeasonFormModal({
           ) : null}
 
           {groups.map((group) => {
-            const selectedFamilyIds = familyIds ?? [];
             return (
               <div
                 key={group.key}
@@ -477,12 +508,14 @@ export function SeasonFormModal({
                 </div>
 
                 <p className="text-xs text-navy-500">
-                  Dividir apenas entre as famílias selecionadas:
+                  Dividir apenas entre as famílias selecionadas. Famílias que ainda não
+                  participam da temporada entram nela ao serem marcadas aqui.
                 </p>
 
                 <div className="flex flex-wrap gap-1.5">
-                  {selectedFamilyIds.map((id) => {
+                  {groupFamilyOptions.map(({ id, name }) => {
                     const checked = group.familyIds.includes(id);
+                    const inSeason = Boolean(familyIds?.includes(id));
                     return (
                       <label
                         key={id}
@@ -498,7 +531,12 @@ export function SeasonFormModal({
                           onChange={() => toggleGroupFamily(group.key, id)}
                           className="size-3.5 accent-brand-600"
                         />
-                        {familyNameById.get(id) ?? "Família"}
+                        {name}
+                        {!inSeason ? (
+                          <span className="text-[0.65rem] font-semibold text-navy-400">
+                            fora da temporada
+                          </span>
+                        ) : null}
                       </label>
                     );
                   })}
