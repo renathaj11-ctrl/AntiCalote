@@ -166,6 +166,13 @@ Deno.serve(async (request: Request) => {
   const isRepresentative = isActive && membership?.role === "representative";
 
   if (!isAdmin && !isRepresentative) {
+    console.error("create-family-member: acesso negado", {
+      familyId,
+      callerId,
+      ownerId: family.owner_id,
+      membershipRole: membership?.role ?? null,
+      membershipStatus: membership?.status ?? null,
+    });
     return json({ error: "FORBIDDEN" }, 403);
   }
 

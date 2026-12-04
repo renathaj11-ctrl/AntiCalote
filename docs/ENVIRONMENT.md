@@ -124,6 +124,21 @@ npx supabase functions deploy send-invitation
 Depois, defina `VITE_INVITE_EMAIL_FUNCTION=send-invitation` no `.env.local` e na Vercel.
 O remetente precisa estar verificado no provedor. Nenhuma dessas variáveis vai para o frontend.
 
+### 5.2 Edge Function de cadastro de integrantes (obrigatória)
+
+A tela **Família → Criar usuário** usa a função `supabase/functions/create-family-member/index.ts`
+para criar a conta no Auth com `service_role`. Ela valida no servidor se o chamador é **dono, admin ou
+representante** da família de destino — inclusive nas **famílias gerenciadas**, em que o dono não tem
+vínculo ativo em `family_members`.
+
+```bash
+npx supabase functions deploy create-family-member
+```
+
+Sempre que alterar esse arquivo, rode o deploy de novo: o deploy da Vercel publica apenas o
+frontend, não as Edge Functions. Uma versão antiga da função (que só aceita vínculo ativo) retorna
+`FORBIDDEN` ao cadastrar em famílias gerenciadas.
+
 ## 6. Storage
 
 A migration `0008` cria o bucket `receipts` privado, com limite de 10 MB e MIME restrito. Confira
@@ -177,6 +192,7 @@ Fluxo inicial:
 | `new row violates row-level security` | Operação sem vínculo/permissão | Verifique família, papel e status da temporada |
 | `EXPENSE_SHARES_MISMATCH` | Partes não somam o valor | Reenvie a divisão completa |
 | `SEASON_NOT_FOUND` / `FORBIDDEN` | Temporada de outra família ou usuário sem papel de admin | Verifique o vínculo e a função do usuário |
+| "Você não tem permissão" ao criar usuário numa família gerenciada | Edge Function `create-family-member` desatualizada (sem a checagem de `owner_id`) | `npx supabase functions deploy create-family-member` |
 | `permission denied for table ...` (42501) | Falta `GRANT` para `authenticated` | Aplique a migration `0010_grants.sql` |
 | `SEASON_CLOSED` | Temporada encerrada | Reabra a temporada antes de alterar participantes |
 | `EMAIL_NOT_CONFIGURED` | Edge Function sem chave do provedor | Configure os secrets ou use o link manual |
