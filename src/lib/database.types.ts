@@ -101,6 +101,8 @@ export type SeasonSplitGroupRow = {
   group_id: string;
   name: string;
   family_ids: string[];
+  /** Quantos lançamentos usam este subgasto (ativos ou cancelados). */
+  expense_count: number;
 };
 
 /** Linha retornada por `public.season_families_overview(season_id)`. */
@@ -423,7 +425,13 @@ export interface Database {
       };
       sync_season_split_groups: {
         Args: { p_season_id: string; p_groups: Json };
-        Returns: void;
+        /** Caminhos de comprovantes removidos junto com subgastos excluídos. */
+        Returns: string[];
+      };
+      delete_season: {
+        Args: { p_season_id: string };
+        /** Caminhos de comprovantes removidos junto com a temporada. */
+        Returns: string[];
       };
       season_family_balances: {
         Args: { p_season_id: string };

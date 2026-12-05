@@ -8,6 +8,8 @@ PostgreSQL gerenciado pelo Supabase. Migrations versionadas em `supabase/migrati
 - **Dinheiro em centavos**: `BIGINT`, nunca `NUMERIC`/`FLOAT`.
 - **`timestamptz`** para instantes; `date` para o dia da compra.
 - **Nada de `ON DELETE CASCADE` em histórico financeiro** — usa-se `RESTRICT` e remoção lógica.
+  A exceção é a exclusão administrativa explícita de temporada/subgasto (migration 0023), que
+  apaga as linhas dependentes em uma RPC transacional e auditada.
 - Toda tabela com `updated_at` tem trigger `set_updated_at()`.
 
 ## Migrations
@@ -34,9 +36,12 @@ PostgreSQL gerenciado pelo Supabase. Migrations versionadas em `supabase/migrati
 | `20260101000018_representative_member_management.sql` | Representante gerencia membros (sem alterar papéis), vê todos os saldos/acertos e cadastro por celular |
 | `20260101000019_family_seasons.sql` | Temporadas compartilhadas por famílias: `season_families`, `expense_family_shares`, `expenses.payer_family_id`, acertos entre famílias e RPCs `*_family_*` |
 | `20260101000020_managed_families.sql` | Organizador sem vínculo automático: `create_managed_family`, dono lê/administra sem ser membro, perfis de quem gerencia |
+| `20260101000021_grants_family_tables.sql` | `GRANT` das tabelas de rateio por família |
+| `20260101000022_expense_split_groups.sql` | Subgastos por temporada (`season_split_groups`, `season_split_group_families`), rateio parcial e RPCs de sincronização |
+| `20260101000023_delete_season_and_split_group.sql` | Exclusão administrativa de subgasto (com lançamentos) e de temporada inteira, com limpeza best-effort dos comprovantes |
 
 Aplicação e validação: veja [ENVIRONMENT.md](ENVIRONMENT.md). `npm run db:validate` aplica todas
-as migrations em um PostgreSQL WASM (PGlite) e roda 103 verificações funcionais.
+as migrations em um PostgreSQL WASM (PGlite) e roda 123 verificações funcionais.
 
 ---
 
@@ -191,7 +196,10 @@ Escrita **somente** por trigger `SECURITY DEFINER`; não há política de INSERT
    `insert_expense_family_shares` distribui a sobra de centavos em ordem estável de `family_id`.
 6. **Acerto confirmado exige confirmação registrada** (constraint).
 7. **Temporada encerrada bloqueia novas despesas** (RLS `is_season_open`).
-8. **Nenhuma exclusão física de despesa/participante.**
+8. **Sem exclusão física no fluxo normal de despesa/participante.** A única exceção é a
+   exclusão administrativa explícita de temporada ou subgasto (RPCs da migration 0023), que apaga
+   os lançamentos vinculados em uma transação controlada e registra a temporada excluída na
+   auditoria.
 
 ### Guardas de integridade (migration 0011)
 
@@ -224,6 +232,9 @@ Além do RLS, triggers `BEFORE UPDATE/DELETE` impedem estados impossíveis:
 | `create_season_with_families(name, descrição, início, fim, status, family_ids)` | `seasons` | Admin da família organizadora; cria temporada e famílias atomicamente |
 | `update_season_with_families(season_id, ..., family_ids)` | `seasons` | Admin da família organizadora; metadados e famílias (travadas após despesa) |
 | `set_season_families(season_id, family_ids)` | inteiro | Admin da família organizadora; ativa/remove famílias preservando histórico |
+| `delete_season(season_id)` | `text[]` (storage paths) | Admin da família organizadora; apaga a temporada, despesas, comprovantes, cotas, acertos, sugestões e subgastos |
+| `season_split_groups_overview(season_id)` | subgastos + famílias + `expense_count` | Participante da temporada |
+| `sync_season_split_groups(season_id, groups)` | `text[]` (storage paths) | Admin da família organizadora; cria/renomeia subgastos e, ao remover, apaga os lançamentos vinculados |
 | `season_families_overview(season_id)` | famílias + contagem + representante | Participante da temporada |
 | `list_family_directory()` | famílias cadastradas + representante | Usuário autenticado (seletor da temporada) |
 | `create_expense_group(...)` | `expense_groups` | Admin da família; valida integrantes da mesma família |

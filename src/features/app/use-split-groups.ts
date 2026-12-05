@@ -30,8 +30,11 @@ export function useSyncSeasonSplitGroups() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: { seasonId: string; groups: SplitGroupDraft[] }): Promise<void> => {
-      const { error } = await getSupabase().rpc("sync_season_split_groups", {
+    mutationFn: async (input: {
+      seasonId: string;
+      groups: SplitGroupDraft[];
+    }): Promise<string[]> => {
+      const { data, error } = await getSupabase().rpc("sync_season_split_groups", {
         p_season_id: input.seasonId,
         p_groups: input.groups.map((group) => ({
           id: group.id ?? null,
@@ -41,8 +44,18 @@ export function useSyncSeasonSplitGroups() {
       });
 
       if (error) throw new Error(error.message);
+      return data ?? [];
     },
-    onSuccess: async (_data, variables) => {
+    onSuccess: async (deletedPaths, variables) => {
+      if (deletedPaths.length > 0) {
+        // A exclusão no banco já aconteceu; se o bucket recusar (ex.: comprovante
+        // de outra família), o metadado não volta e o arquivo fica órfão.
+        await getSupabase()
+          .storage.from("receipts")
+          .remove(deletedPaths)
+          .catch(() => undefined);
+      }
+
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["season-split-groups", variables.seasonId],

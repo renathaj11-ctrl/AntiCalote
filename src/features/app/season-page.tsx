@@ -1,4 +1,4 @@
-import { Link, useOutletContext, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Receipt,
   RotateCcw,
   Scale,
+  Trash2,
   Users,
 } from "lucide-react";
 import { Alert, Badge } from "@/components/ui/feedback";
@@ -22,7 +23,7 @@ import { formatDateRange, seasonStatusLabel, seasonStatusTone } from "@/lib/form
 import { appErrorMessage } from "./app-errors";
 import { SeasonFormModal } from "./season-form-modal";
 import type { FamilyContext } from "./use-family";
-import { useSeason, useSeasonFamilies, useUpdateSeason } from "./use-seasons";
+import { useDeleteSeason, useSeason, useSeasonFamilies, useUpdateSeason } from "./use-seasons";
 import { useSeasonSplitGroups } from "./use-split-groups";
 
 export function SeasonPage() {
@@ -32,10 +33,13 @@ export function SeasonPage() {
   const families = useSeasonFamilies(id);
   const splitGroups = useSeasonSplitGroups(id);
   const updateSeason = useUpdateSeason(id);
+  const deleteSeason = useDeleteSeason(id);
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [editOpen, setEditOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const activeFamilies = families.data?.filter((row) => row.status === "active") ?? [];
   const removedFamilies = families.data?.filter((row) => row.status === "removed") ?? [];
@@ -71,6 +75,27 @@ export function SeasonPage() {
       toast({
         tone: "error",
         title: "Não foi possível alterar a situação",
+        description: appErrorMessage(cause),
+      });
+    }
+  };
+
+  const removeSeason = async () => {
+    if (!season.data) return;
+
+    try {
+      await deleteSeason.mutateAsync();
+      toast({
+        tone: "success",
+        title: "Temporada excluída",
+        description: "Despesas, comprovantes, acertos e subgastos foram removidos junto.",
+      });
+      setDeleteOpen(false);
+      navigate("/app/seasons");
+    } catch (cause) {
+      toast({
+        tone: "error",
+        title: "Não foi possível excluir a temporada",
         description: appErrorMessage(cause),
       });
     }
@@ -134,15 +159,27 @@ export function SeasonPage() {
                   {seasonStatusLabel[season.data.status] ?? season.data.status}
                 </Badge>
                 {isOrganizer ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setEditOpen(true)}
-                    aria-label="Editar temporada"
-                  >
-                    <Pencil className="size-4" />
-                    <span className="hidden sm:inline">Editar</span>
-                  </Button>
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditOpen(true)}
+                      aria-label="Editar temporada"
+                    >
+                      <Pencil className="size-4" />
+                      <span className="hidden sm:inline">Editar</span>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeleteOpen(true)}
+                      aria-label="Excluir temporada"
+                      className="text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-4" />
+                      <span className="hidden sm:inline">Excluir</span>
+                    </Button>
+                  </>
                 ) : null}
               </div>
             }
@@ -227,6 +264,11 @@ export function SeasonPage() {
                     >
                       <span className="text-sm font-semibold text-navy-900">{group.name}</span>
                       <span className="text-xs text-navy-500">
+                        {group.expense_count > 0
+                          ? `${group.expense_count} lançamento${
+                              group.expense_count === 1 ? "" : "s"
+                            } · `
+                          : ""}
                         {group.family_ids
                           .map((familyId) => familyNameById.get(familyId) ?? "Família")
                           .join(", ")}
@@ -235,6 +277,13 @@ export function SeasonPage() {
                   ))}
                 </ul>
               )}
+
+              {isOrganizer && (splitGroups.data?.length ?? 0) > 0 ? (
+                <p className="text-xs text-navy-500">
+                  Para excluir um subgasto, use <strong>Editar temporada</strong>. Se ele tiver
+                  lançamentos, o app avisa que eles também serão excluídos.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -324,6 +373,33 @@ export function SeasonPage() {
               </>
             }
           />
+
+          <Modal
+            open={deleteOpen}
+            onClose={() => setDeleteOpen(false)}
+            title="Excluir temporada?"
+            description="Esta ação é definitiva e só pode ser feita pelo administrador."
+            footer={
+              <>
+                <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  loading={deleteSeason.isPending}
+                  onClick={removeSeason}
+                >
+                  Excluir temporada
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm leading-relaxed text-navy-600">
+              A temporada <strong>{season.data.name}</strong> será apagada junto com todas as
+              despesas, comprovantes, acertos, sugestões e subgastos. Se você só quer parar de
+              lançar, use <strong>Encerrar temporada</strong> para manter o histórico.
+            </p>
+          </Modal>
         </>
       )}
     </div>

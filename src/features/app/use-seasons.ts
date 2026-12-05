@@ -115,6 +115,44 @@ export function useUpdateSeason(seasonId: string | undefined) {
   });
 }
 
+/** Exclusão definitiva da temporada (somente organizador/admin). */
+export function useDeleteSeason(seasonId: string | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (): Promise<string[]> => {
+      const { data, error } = await getSupabase().rpc("delete_season", {
+        p_season_id: seasonId!,
+      });
+
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+    onSuccess: async (deletedPaths) => {
+      if (deletedPaths.length > 0) {
+        // Best-effort: o banco já apagou os metadados; o bucket pode recusar
+        // comprovantes de outra família e o arquivo fica órfão.
+        await getSupabase()
+          .storage.from("receipts")
+          .remove(deletedPaths)
+          .catch(() => undefined);
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["seasons"] }),
+        queryClient.invalidateQueries({ queryKey: ["season", seasonId] }),
+        queryClient.invalidateQueries({ queryKey: ["season-families", seasonId] }),
+        queryClient.invalidateQueries({ queryKey: ["season-split-groups", seasonId] }),
+        queryClient.invalidateQueries({ queryKey: ["season-expenses", seasonId] }),
+        queryClient.invalidateQueries({ queryKey: ["season-family-balances", seasonId] }),
+        queryClient.invalidateQueries({
+          queryKey: ["season-family-settlement-suggestions", seasonId],
+        }),
+      ]);
+    },
+  });
+}
+
 export function useSetSeasonFamilies(seasonId: string | undefined) {
   const queryClient = useQueryClient();
 

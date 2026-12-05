@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { todayInSaoPaulo } from "@/lib/format";
@@ -40,6 +41,8 @@ type GroupDraft = {
   id?: string;
   name: string;
   familyIds: string[];
+  /** Lançamentos já vinculados ao subgasto persistido. */
+  expenseCount: number;
 };
 
 export function SeasonFormModal({
@@ -65,6 +68,8 @@ export function SeasonFormModal({
 
   const [familyIds, setFamilyIds] = useState<string[] | null>(null);
   const [groups, setGroups] = useState<GroupDraft[]>([]);
+  const [groupsReady, setGroupsReady] = useState(!season);
+  const [groupToRemove, setGroupToRemove] = useState<GroupDraft | null>(null);
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -113,12 +118,21 @@ export function SeasonFormModal({
   }, [open, season?.id, seasonFamilies.data]);
 
   useEffect(() => {
-    if (!open || !season) return;
+    if (!open) {
+      setGroupToRemove(null);
+      return;
+    }
+
+    if (!season) {
+      setGroupsReady(true);
+      return;
+    }
 
     if (!splitGroups.data) {
       // Evita exibir/submeter os subgastos da temporada anterior enquanto
       // a nova temporada ainda está carregando.
       setGroups([]);
+      setGroupsReady(false);
       return;
     }
 
@@ -128,8 +142,10 @@ export function SeasonFormModal({
         id: group.group_id,
         name: group.name,
         familyIds: group.family_ids,
+        expenseCount: group.expense_count,
       })),
     );
+    setGroupsReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, season?.id, splitGroups.data]);
 
@@ -155,6 +171,7 @@ export function SeasonFormModal({
         key: crypto.randomUUID(),
         name: "",
         familyIds: [...(familyIds ?? [])],
+        expenseCount: 0,
       },
     ]);
   };
@@ -188,11 +205,31 @@ export function SeasonFormModal({
     );
   };
 
-  const removeGroup = (key: string) => {
-    setGroups((current) => current.filter((group) => group.key !== key));
+  const requestRemoveGroup = (group: GroupDraft) => {
+    if (group.id && group.expenseCount > 0) {
+      setGroupToRemove(group);
+      return;
+    }
+
+    setGroups((current) => current.filter((item) => item.key !== group.key));
+  };
+
+  const confirmRemoveGroup = () => {
+    if (!groupToRemove) return;
+    setGroups((current) => current.filter((group) => group.key !== groupToRemove.key));
+    setGroupToRemove(null);
   };
 
   const submit = form.handleSubmit(async (values) => {
+    if (isEdit && !groupsReady) {
+      toast({
+        tone: "error",
+        title: "Subgastos ainda carregando",
+        description: "Aguarde o carregamento para não apagar lançamentos por engano.",
+      });
+      return;
+    }
+
     if (!familyIds || familyIds.length === 0) {
       toast({ tone: "error", title: "Selecione pelo menos uma família." });
       return;
@@ -316,10 +353,11 @@ export function SeasonFormModal({
   })();
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={isEdit ? "Editar temporada" : "Nova temporada"}
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title={isEdit ? "Editar temporada" : "Nova temporada"}
       description={
         isEdit
           ? "Altere nome, período, situação e famílias. Com despesas lançadas, as famílias ficam travadas."
@@ -335,7 +373,7 @@ export function SeasonFormModal({
             type="submit"
             form="season-form"
             loading={form.formState.isSubmitting}
-            disabled={!familyIds || familyIds.length === 0}
+            disabled={!familyIds || familyIds.length === 0 || (isEdit && !groupsReady)}
           >
             {isEdit ? "Salvar" : "Criar temporada"}
           </Button>
@@ -482,6 +520,10 @@ export function SeasonFormModal({
             </p>
           ) : null}
 
+          {isEdit && !groupsReady && !splitGroups.isError ? (
+            <p className="text-xs text-navy-500">Carregando subgastos...</p>
+          ) : null}
+
           {groups.map((group) => {
             return (
               <div
@@ -496,12 +538,17 @@ export function SeasonFormModal({
                     onChange={(event) => updateGroupName(group.key, event.target.value)}
                     aria-label="Nome do subgasto"
                   />
+                  {group.expenseCount > 0 ? (
+                    <Badge tone="neutral">
+                      {group.expenseCount} lançamento{group.expenseCount === 1 ? "" : "s"}
+                    </Badge>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     aria-label={`Remover subgasto ${group.name || ""}`.trim()}
-                    onClick={() => removeGroup(group.key)}
+                    onClick={() => requestRemoveGroup(group)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -511,6 +558,13 @@ export function SeasonFormModal({
                   Dividir apenas entre as famílias selecionadas. Famílias que ainda não
                   participam da temporada entram nela ao serem marcadas aqui.
                 </p>
+
+                {group.expenseCount > 0 ? (
+                  <p className="text-xs font-medium text-amber-700">
+                    Ao remover este subgasto e salvar, os {group.expenseCount} lançamento
+                    {group.expenseCount === 1 ? "" : "s"} vinculados também serão excluídos.
+                  </p>
+                ) : null}
 
                 <div className="flex flex-wrap gap-1.5">
                   {groupFamilyOptions.map(({ id, name }) => {
@@ -564,7 +618,32 @@ export function SeasonFormModal({
             </Button>
           </div>
         </fieldset>
-      </form>
-    </Modal>
+        </form>
+      </Modal>
+
+      <Modal
+        open={open && Boolean(groupToRemove)}
+        onClose={() => setGroupToRemove(null)}
+        title="Excluir subgasto com lançamentos?"
+        description="Esta ação não pode ser desfeita depois de salvar a temporada."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setGroupToRemove(null)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" onClick={confirmRemoveGroup}>
+              Remover ao salvar
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-navy-600">
+          O subgasto <strong>{groupToRemove?.name}</strong> tem{" "}
+          <strong>{groupToRemove?.expenseCount ?? 0} lançamento(s)</strong> vinculado(s).
+          Ao salvar a temporada, esses lançamentos e seus comprovantes também serão
+          excluídos.
+        </p>
+      </Modal>
+    </>
   );
 }

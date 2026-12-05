@@ -43,7 +43,7 @@ Edge Function `invite-signup` e desabilitação do cadastro público.
 
 **Objetivo:** todas as entidades organizacionais funcionando de ponta a ponta.
 
-- [x] CRUD de temporadas (criar, editar, encerrar, reabrir) com RPCs auditadas
+- [x] CRUD de temporadas (criar, editar, encerrar, reabrir e excluir) com RPCs auditadas
 - [x] Gestão de participantes da temporada (adicionar, remover logicamente)
 - [x] CRUD de grupos e integrantes
 - [x] Tela de convites no app: criar, listar status, revogar, copiar link

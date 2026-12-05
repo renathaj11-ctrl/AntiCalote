@@ -145,7 +145,7 @@ Triggers impedem operações que o RLS, sozinho, deixaria passar:
 | Reabrir convite revogado | trigger impede transição de status final |
 | Trocar participantes de temporada encerrada | RPC bloqueia `status = closed` |
 | Forjar `amount_cents` ou partes | constraint trigger no COMMIT; RLS valida temporada |
-| Apagar histórico para esconder erro | DELETE negado; cancelamento lógico + auditoria |
+| Apagar histórico para esconder erro | DELETE negado no fluxo normal; cancelamento lógico + auditoria. Exclusão de temporada/subgasto é exclusiva do admin organizador, exige confirmação e é auditada |
 | Reutilizar convite | token único, status `accepted`, verificação de e-mail |
 | Adivinhar token de convite | 244 bits de entropia, só hash no banco, expiração |
 | Ler comprovante por URL vazada | bucket privado + URL assinada de curta duração |

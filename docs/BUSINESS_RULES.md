@@ -112,11 +112,16 @@ Sugestões: Pedro → João R$ 350,00; Ana → João R$ 50,00; Ana → Maria R$ 
 - Encerrar não apaga nem altera valores: o histórico permanece legível.
 - Reabrir é uma ação administrativa auditada.
 - Cada temporada tem participantes independentes; a mesma pessoa pode estar em várias.
-- Criar, editar, encerrar e reabrir temporada é exclusivo de **administradores**.
+- Criar, editar, encerrar, reabrir e excluir temporada é exclusivo de **administradores**.
 - Toda temporada nasce com pelo menos 1 participante ativo.
 - Remover participante é lógico (`status = removed`) e **não apaga** despesas, partes ou acertos.
 - Despesas de participante removido continuam válidas e contam no saldo histórico dele.
 - Temporada encerrada **não permite** adicionar/remover participantes até ser reaberta.
+- **Encerrar** mantém a temporada no histórico, com despesas, comprovantes, saldos e acertos
+  consultáveis.
+- **Excluir** é definitivo: remove a temporada e apaga junto despesas, comprovantes, cotas,
+  acertos, sugestões, subgastos e vínculos. Use apenas para corrigir uma temporada criada por
+  engano; para preservar o histórico, encerre.
 
 ## 7. Grupos de divisão
 
@@ -130,6 +135,14 @@ Sugestões: Pedro → João R$ 350,00; Ana → João R$ 50,00; Ana → Maria R$ 
   4. nunca incluir automaticamente quem não participa da temporada.
 - Grupo vazio ou sem interseção com a temporada não pode ser aplicado.
 
+### Subgastos da temporada
+
+- Um subgasto (ex.: “Cerveja”) divide os lançamentos apenas entre as famílias escolhidas nele.
+- Criar, renomear e excluir subgasto é exclusivo do **administrador organizador** da temporada.
+- Ao excluir um subgasto com lançamentos, o administrador confirma o aviso e os lançamentos
+  vinculados são apagados junto com seus comprovantes. Não há cancelamento lógico nesse fluxo.
+- Despesas sem subgasto continuam no rateio geral entre todas as famílias participantes.
+
 ## 8. Despesas
 
 - Campos obrigatórios: descrição, valor > 0, data, pagador, ≥ 1 participante.
@@ -141,7 +154,10 @@ Sugestões: Pedro → João R$ 350,00; Ana → João R$ 50,00; Ana → Maria R$ 
   - administrador pode editar qualquer despesa da temporada;
   - membro pode editar as próprias despesas enquanto a temporada não estiver encerrada;
   - alterar valor exige reenviar todas as partes somando o novo valor (invariante no COMMIT).
-- Exclusão física: proibida.
+- Exclusão física de despesa: proibida; o fluxo normal é o cancelamento lógico.
+- Exceção administrativa: ao **excluir um subgasto** ou a **temporada inteira**, o
+  administrador organizador apaga fisicamente os lançamentos vinculados (e seus comprovantes).
+  Membros e representantes de outras famílias não podem executar essa exclusão.
 
 ## 9. Família, papéis e usuários
 

@@ -1184,14 +1184,6 @@ async function main() {
   }
   assert(invalidGroupFamily, "subgasto rejeita família que não participa da temporada");
 
-  let groupInUse = false;
-  try {
-    await query(`select public.sync_season_split_groups('${subSeason.id}', '[]'::jsonb)`);
-  } catch {
-    groupInUse = true;
-  }
-  assert(groupInUse, "subgasto com lançamento não pode ser removido");
-
   await query(`
     select public.update_family_expense(
       '${beerExpense.id}', 'Cerveja do churrasco', 10000, null, '${familyId}',
@@ -1202,6 +1194,96 @@ async function main() {
     `select share_cents from public.expense_family_shares where expense_id = '${beerExpense.id}'`,
   );
   assert(switchedShares.length === 3, "editar para rateio geral volta a incluir todas as famílias");
+
+  const beerExpense2 = (
+    await query(`
+      select * from public.create_family_expense(
+        '${subSeason.id}', 'Cerveja extra', 8000, null, '${familyId}',
+        '2027-06-04', null, '${cervejaGroupId}'
+      );
+    `)
+  )[0];
+  await query(`
+    select public.attach_expense_receipt(
+      '${beerExpense2.id}',
+      '${familyId}/${beerExpense2.id}/nota-cerveja.jpg',
+      'nota-cerveja.jpg',
+      'image/jpeg',
+      2048
+    );
+  `);
+  const groupOverviewWithCount = await query(
+    `select name, expense_count from public.season_split_groups_overview('${subSeason.id}')`,
+  );
+  assert(
+    groupOverviewWithCount[0]?.expense_count === 1,
+    "overview informa a quantidade de lançamentos do subgasto",
+  );
+
+  await asUser(USERS.carla);
+  await exec(`set role authenticated`);
+  let memberDeleteGroupBlocked = false;
+  try {
+    await query(`select public.sync_season_split_groups('${subSeason.id}', '[]'::jsonb)`);
+  } catch {
+    memberDeleteGroupBlocked = true;
+  }
+  assert(
+    memberDeleteGroupBlocked,
+    "somente o admin organizador exclui subgasto com lançamento",
+  );
+  await exec(`reset role`);
+
+  await asUser(USERS.joao);
+  await exec(`set role authenticated`);
+  const deletedGroupPaths = await query(
+    `select public.sync_season_split_groups('${subSeason.id}', '[]'::jsonb) as paths`,
+  );
+  assert(
+    String(deletedGroupPaths[0]?.paths).includes(`${familyId}/${beerExpense2.id}/nota-cerveja.jpg`),
+    "sync devolve o caminho do comprovante removido",
+  );
+  const groupGone = await query(
+    `select count(*)::int as total from public.season_split_groups where id = '${cervejaGroupId}'`,
+  );
+  const groupExpenseGone = await query(
+    `select count(*)::int as total from public.expenses where id = '${beerExpense2.id}'`,
+  );
+  assert(groupGone[0].total === 0, "subgasto removido mesmo com lançamento");
+  assert(groupExpenseGone[0].total === 0, "lançamentos do subgasto removidos junto");
+
+  let memberDeleteSeasonBlocked = false;
+  await asUser(USERS.carla);
+  await exec(`set role authenticated`);
+  try {
+    await query(`select public.delete_season('${subSeason.id}')`);
+  } catch {
+    memberDeleteSeasonBlocked = true;
+  }
+  assert(memberDeleteSeasonBlocked, "somente o admin organizador exclui a temporada");
+  await exec(`reset role`);
+
+  await asUser(USERS.joao);
+  await exec(`set role authenticated`);
+  const deletedSeasonPaths = await query(
+    `select public.delete_season('${subSeason.id}') as paths`,
+  );
+  assert(
+    deletedSeasonPaths[0]?.paths !== null && deletedSeasonPaths[0]?.paths !== undefined,
+    "delete_season devolve os caminhos dos comprovantes",
+  );
+  const seasonGone = await query(
+    `select count(*)::int as total from public.seasons where id = '${subSeason.id}'`,
+  );
+  const seasonExpensesGone = await query(
+    `select count(*)::int as total from public.expenses where season_id = '${subSeason.id}'`,
+  );
+  const seasonFamiliesGone = await query(
+    `select count(*)::int as total from public.season_families where season_id = '${subSeason.id}'`,
+  );
+  assert(seasonGone[0].total === 0, "temporada excluída");
+  assert(seasonExpensesGone[0].total === 0, "despesas da temporada excluídas junto");
+  assert(seasonFamiliesGone[0].total === 0, "famílias participantes removidas junto");
 
   await exec(`reset role`);
 
