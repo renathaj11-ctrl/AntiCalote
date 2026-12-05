@@ -1,9 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
   ArrowLeftRight,
@@ -22,10 +21,12 @@ import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/layout";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
-import { formatDateRange, seasonStatusLabel, seasonStatusTone } from "@/lib/format";
+import { formatDateRange, seasonStatusLabel, seasonStatusTone, todayInSaoPaulo } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
 import { isPlaceholderProfileName } from "@/lib/phone";
 import { getSupabase } from "@/lib/supabase";
+import type { SeasonRow } from "@/lib/database.types";
+import { cn } from "@/lib/utils";
 import { useSeasonFamilyBalances, useSeasonExpenseTotals } from "./use-finance";
 import { useCreateFamily, useSeasons, type FamilyContext } from "./use-family";
 
@@ -35,6 +36,72 @@ const familySchema = z.object({
 });
 
 type FamilyValues = z.infer<typeof familySchema>;
+
+/**
+ * Temporada usada nos cards e atalhos do início:
+ * - uma única temporada → ela;
+ * - várias → a que cobre o dia de hoje (preferindo a ativa);
+ * - nenhuma cobrindo hoje → a ativa; senão, a mais recente.
+ */
+function pickSummarySeason(seasons: SeasonRow[]): SeasonRow | undefined {
+  if (seasons.length <= 1) return seasons[0];
+
+  const today = todayInSaoPaulo();
+  const coveringToday = seasons.filter(
+    (season) =>
+      season.start_date <= today && (!season.end_date || season.end_date >= today),
+  );
+
+  if (coveringToday.length > 0) {
+    return coveringToday.find((season) => season.status === "active") ?? coveringToday[0];
+  }
+
+  return seasons.find((season) => season.status === "active") ?? seasons[0];
+}
+
+function StatCard({
+  to,
+  icon,
+  label,
+  value,
+  hint,
+  valueClassName,
+}: {
+  to: string;
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  valueClassName?: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="group block h-full rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+    >
+      <Card className="h-full transition-colors group-hover:border-brand-200 group-hover:bg-brand-50/40">
+        <CardContent className="flex h-full flex-col p-4">
+          <div className="flex items-center justify-between gap-2 text-navy-500">
+            <div className="flex items-center gap-2">
+              {icon}
+              <span className="text-xs font-medium">{label}</span>
+            </div>
+            <ArrowRight className="size-3.5 shrink-0 text-navy-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700" />
+          </div>
+          <p
+            className={cn(
+              "mt-1 text-xl font-bold tracking-tight text-navy-900",
+              valueClassName,
+            )}
+          >
+            {value}
+          </p>
+          {hint ? <p className="mt-0.5 text-xs text-navy-500">{hint}</p> : null}
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
 
 function OnboardingCard() {
   const createFamily = useCreateFamily();
@@ -205,10 +272,12 @@ export function DashboardPage() {
   const seasons = useSeasons(family?.family.id);
   const { profile } = useAuth();
 
-  const activeSeason = seasons.data?.find((season) => season.status === "active");
-  const summarySeason = activeSeason ?? seasons.data?.[0];
+  const summarySeason = useMemo(() => pickSummarySeason(seasons.data ?? []), [seasons.data]);
   const balances = useSeasonFamilyBalances(summarySeason?.id);
   const totals = useSeasonExpenseTotals(summarySeason?.id);
+  const balancesHref = summarySeason
+    ? `/app/seasons/${summarySeason.id}/balances`
+    : "/app/seasons";
 
   const hasPlaceholderName = isPlaceholderProfileName(profile?.name);
   const firstName = hasPlaceholderName ? null : profile?.name?.split(" ")[0];
@@ -237,68 +306,46 @@ export function DashboardPage() {
       {hasPlaceholderName ? <CompleteProfileNameCard familyId={family.family.id} /> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-navy-500">
-              <Users className="size-4" />
-              <span className="text-xs font-medium">Membros</span>
-            </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-navy-900">
-              {family.members.length}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          to="/app/family"
+          icon={<Users className="size-4" />}
+          label="Membros"
+          value={family.members.length}
+          valueClassName="text-2xl"
+        />
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-navy-500">
-              <Receipt className="size-4" />
-              <span className="text-xs font-medium">Gasto na temporada</span>
-            </div>
-            <p className="mt-1 text-xl font-bold tracking-tight text-navy-900">
-              {totals.isPending ? "—" : formatBRL(totals.data?.totalCents ?? 0)}
-            </p>
-            <p className="mt-0.5 text-xs text-navy-500">
+        <StatCard
+          to={balancesHref}
+          icon={<Receipt className="size-4" />}
+          label="Gasto na temporada"
+          value={totals.isPending ? "—" : formatBRL(totals.data?.totalCents ?? 0)}
+          hint={
+            <>
               {totals.data?.expenseCount ?? 0} despesa
               {(totals.data?.expenseCount ?? 0) === 1 ? "" : "s"} ativa
               {(totals.data?.expenseCount ?? 0) === 1 ? "" : "s"}
-            </p>
-          </CardContent>
-        </Card>
+            </>
+          }
+        />
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-navy-500">
-              <Wallet className="size-4" />
-              <span className="text-xs font-medium">Gastos da família</span>
-            </div>
-            <p className="mt-1 text-xl font-bold tracking-tight text-navy-900">
-              {myBalance ? formatBRL(Number(myBalance.paid_cents)) : "—"}
-            </p>
-            <p className="mt-0.5 text-xs text-navy-500">
-              lançamentos da sua família
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          to={balancesHref}
+          icon={<Wallet className="size-4" />}
+          label="Gastos da família"
+          value={myBalance ? formatBRL(Number(myBalance.paid_cents)) : "—"}
+          hint="lançamentos da sua família"
+        />
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-navy-500">
-              <Scale className="size-4" />
-              <span className="text-xs font-medium">Saldo da família</span>
-            </div>
-            <p
-              className={`mt-1 text-xl font-bold tracking-tight ${
-                myNet > 0 ? "text-emerald-700" : myNet < 0 ? "text-red-700" : "text-navy-900"
-              }`}
-            >
-              {myBalance ? formatBRL(Math.abs(myNet)) : "—"}
-            </p>
-            <p className="mt-0.5 text-xs text-navy-500">
-              {myNet > 0 ? "a receber" : myNet < 0 ? "a pagar" : "equilibrado"}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          to={balancesHref}
+          icon={<Scale className="size-4" />}
+          label="Saldo da família"
+          value={myBalance ? formatBRL(Math.abs(myNet)) : "—"}
+          valueClassName={
+            myNet > 0 ? "text-emerald-700" : myNet < 0 ? "text-red-700" : undefined
+          }
+          hint={myNet > 0 ? "a receber" : myNet < 0 ? "a pagar" : "equilibrado"}
+        />
       </div>
 
       {summarySeason ? (
